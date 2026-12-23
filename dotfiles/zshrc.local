@@ -222,9 +222,13 @@ export FZF_DEFAULT_OPTS="
 export EDITOR='nvim'
 export BAT_THEME="TwoDark"
 
-# fzf key bindings
+# Let Oh My Zsh load fzf after its default Ctrl-R binding.
 if command -v fzf >/dev/null 2>&1; then
-    source <(fzf --zsh)
+    if [[ -f "${ZSH}/plugins/fzf/fzf.plugin.zsh" ]]; then
+        plugins=(fzf ${plugins:#fzf})
+    else
+        source <(fzf --zsh)
+    fi
 fi
 
 # git
