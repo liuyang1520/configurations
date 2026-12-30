@@ -1,8 +1,8 @@
-// swiftc dotfiles/liukit/Layout.swift tests/LiuKit.swift -o /tmp/liukit-tests && /tmp/liukit-tests
+// swiftc dotfiles/localconfigkit/Layout.swift tests/LocalConfigKit.swift -o /tmp/localconfigkit-tests && /tmp/localconfigkit-tests
 import AppKit
 
 @main
-struct LiuKitTests {
+struct LocalConfigKitTests {
     static func main() {
         let main = CGRect(x: 0, y: 30, width: 1920, height: 1050)
         let left = CGRect(x: -1440, y: -120, width: 1440, height: 900)

@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import OSLog
 
-let log = Logger(subsystem: "com.liuyang1520.LiuKit", category: "app")
+let log = Logger(subsystem: "com.liuyang1520.LocalConfigKit", category: "app")
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -17,12 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if login.status == .requiresApproval {
-            errors.append("Allow LiuKit in System Settings → General → Login Items & Extensions.")
+            errors.append("Allow LocalConfigKit in System Settings → General → Login Items & Extensions.")
         }
         log.notice("Login status: \(login.status.rawValue), Accessibility: \(AXIsProcessTrusted())")
         if !errors.isEmpty {
             let alert = NSAlert()
-            alert.messageText = "LiuKit setup"
+            alert.messageText = "LocalConfigKit setup"
             alert.informativeText = errors.joined(separator: "\n")
             alert.runModal()
         }

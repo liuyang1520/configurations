@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import OSLog
 
-private let signature: OSType = 0x4C49554B // LIUK
+private let signature: OSType = 0x4C434B54 // LCKT
 private let bindings: [(key: Int, modifiers: Int, label: String, run: () -> Void)] = [
     (kVK_LeftArrow, optionKey | cmdKey, "⌥⌘←", { apply(.left) }),
     (kVK_RightArrow, optionKey | cmdKey, "⌥⌘→", { apply(.right) }),
