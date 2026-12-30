@@ -160,7 +160,7 @@ dotfiles_setup() {
                 cat <<'EOF'
 Usage: dotfiles-setup [--init]
   (no args)  Create/update symlinks only.
-  --init     Install oh-my-zsh, Homebrew, and brew dependencies when missing, then create/update symlinks.
+  --init     Install missing dependencies, install LiuKit on macOS, and update symlinks.
 EOF
                 return 0
                 ;;
@@ -176,6 +176,9 @@ EOF
         dotfiles_install_oh_my_zsh_plugins || return 1
         dotfiles_install_homebrew || return 1
         dotfiles_install_dependencies || return 1
+        if [[ "$(uname -s)" == "Darwin" ]]; then
+            /bin/bash "${DOTFILES_ROOT}/dotfiles/liukit/install.sh" || return 1
+        fi
     fi
 
     dotfiles_setup_symlinks || return 1

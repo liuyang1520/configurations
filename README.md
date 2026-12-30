@@ -22,8 +22,59 @@ dotfiles-setup --init
 - install oh-my-zsh if missing
 - install Homebrew if missing
 - install required brew dependencies if missing
+- build LiuKit on macOS, start it, and register it to open at login
 - create/update all configuration symlinks
 - ensure `source ~/.zshrc.local` is present before `source $ZSH/oh-my-zsh.sh` in `~/.zshrc`
+
+## LiuKit macOS helper
+
+On macOS 13 or later, `dotfiles-setup --init` builds a Swift background app with
+Xcode Command Line Tools. Enable **LiuKit** in **System Settings → Privacy &
+Security → Accessibility**. Only the helper needs this permission. Quit Rectangle
+if it still uses any of these shortcuts.
+
+### Window shortcuts
+
+| Keys | Action |
+| --- | --- |
+| ⌥⌘← | Align left and cycle through ½, ⅔, ⅓ of the desktop width |
+| ⌥⌘→ | Align right and cycle through ½, ⅔, ⅓ of the desktop width |
+| ⌃⌥⌘← | Move to the previous display |
+| ⌃⌥⌘→ | Move to the next display |
+| ⌥⌘C | Center on the current display and keep the current size |
+| ⌥⌘F | Fill the usable desktop without entering full-screen mode |
+| ⇧⌥⌘F | Center at 82% width and full usable height |
+
+These shortcuts take precedence over app shortcuts such as browser tab switching.
+Try **Option–Command–Left** in a resizable window. Each press advances from the
+window's current layout. Switching sides starts at ½. Display moves wrap in
+left-to-right order and preserve the percentage of usable width and height
+independently. A window using 60% of the width and 75% of the height keeps
+those proportions even on a portrait monitor. Display moves do nothing on
+a single display. The helper skips full-screen windows.
+
+LiuKit runs without a Dock or menu bar icon. Manage startup under
+**System Settings → General → Login Items & Extensions**. Quit it in Activity
+Monitor and reopen it with `open ~/Applications/LiuKit.app`.
+
+Edit the bindings in [Shortcuts.swift](dotfiles/liukit/Shortcuts.swift) or the geometry
+in [Layout.swift](dotfiles/liukit/Layout.swift). Run
+`bash ~/.liuyang1520-configurations/dotfiles/liukit/install.sh` to rebuild just
+the helper. Unchanged builds are reused. Plain `dotfiles-setup` leaves the helper alone.
+
+### If shortcuts open Accessibility settings
+
+After a rebuild, macOS can show LiuKit as enabled while its approval still
+refers to the previous executable. Quit LiuKit in Activity Monitor, then
+reset only its Accessibility entry and reopen the installed app.
+
+```bash
+tccutil reset Accessibility com.liuyang1520.LiuKit
+open ~/Applications/LiuKit.app
+```
+
+Reopen **Privacy & Security → Accessibility** and enable **LiuKit** again.
+If it is missing, use **+** to add `~/Applications/LiuKit.app`.
 
 ## Symlink only
 
