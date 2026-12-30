@@ -62,6 +62,10 @@ in [Layout.swift](dotfiles/localconfigkit/Layout.swift). Run
 `bash ~/.liuyang1520-configurations/dotfiles/localconfigkit/install.sh` to rebuild just
 the helper. Unchanged builds are reused. Plain `dotfiles-setup` leaves the helper alone.
 
+Run `bash tests/localconfigkit.sh` from the repository root to test window layouts,
+build reuse, and rollback after a failed launch. The installer tests use a temporary
+home directory and leave your running helper untouched.
+
 ### If shortcuts open Accessibility settings
 
 After a rebuild, macOS can show LocalConfigKit as enabled while its approval still

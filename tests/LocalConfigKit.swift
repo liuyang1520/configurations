@@ -1,5 +1,4 @@
-// swiftc dotfiles/localconfigkit/Layout.swift tests/LocalConfigKit.swift -o /tmp/localconfigkit-tests && /tmp/localconfigkit-tests
-import AppKit
+import CoreGraphics
 
 @main
 struct LocalConfigKitTests {
@@ -8,6 +7,11 @@ struct LocalConfigKitTests {
         let left = CGRect(x: -1440, y: -120, width: 1440, height: 900)
         let right = CGRect(x: 1920, y: 30, width: 2560, height: 1440)
         let screens = [main, right, left]
+        precondition(WindowAction.fill.target(for: main, on: []) == nil)
+        precondition(WindowAction.center.target(for: .zero, on: screens) == nil)
+        precondition(WindowAction.next.target(for: main, on: [main, .zero]) == nil)
+        precondition(WindowAction.previous.target(for: main, on: [main]) == nil)
+
         for action in [WindowAction.left, .right] {
             var frame = main
             for width: CGFloat in [960, 1280, 640, 960] {
@@ -55,6 +59,14 @@ struct LocalConfigKitTests {
         precondition(WindowAction.fill.target(for: moved, on: pair) == portrait)
         precondition(WindowAction.fill.target(for: custom, on: pair) == main)
         precondition(WindowAction.previous.target(for: portrait, on: pair) == main)
+
+        // The built-in and external displays have different menu bar heights.
+        let laptop = CGRect(x: -1512, y: 131, width: 1512, height: 949)
+        let displays = [main, laptop]
+        let narrow = WindowAction.almostMaximize.target(for: laptop, on: displays)!
+        let expanded = WindowAction.next.target(for: narrow, on: displays)!
+        precondition(expanded == CGRect(x: 173, y: 30, width: 1574, height: 1050))
+        precondition(WindowAction.previous.target(for: expanded, on: displays) == narrow)
 
         // A round trip through odd screen dimensions must preserve the original preset.
         let odd = CGRect(x: -1367, y: 20, width: 1367, height: 911)

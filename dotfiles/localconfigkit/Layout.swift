@@ -5,15 +5,19 @@ enum WindowAction {
 
     private static let cycleWidths: [CGFloat] = [0.5, 2.0 / 3, 1.0 / 3]
     private static let wideFraction: CGFloat = 0.82
+    // Some terminals round their frame to character cells.
+    private static let cycleTolerance: CGFloat = 16
 
     // All frames use Accessibility coordinates, measured down from the primary display's top.
-    func target(for window: CGRect, on screens: [CGRect]) -> CGRect? {
+    func target(for window: CGRect, on displays: [CGRect]) -> CGRect? {
+        let screens = displays.filter { !$0.isEmpty }
         func overlap(_ screen: CGRect) -> CGFloat {
             let intersection = screen.intersection(window)
             return intersection.width * intersection.height
         }
-        guard let from = screens.max(by: { overlap($0) < overlap($1) }),
-              !from.isEmpty, !window.isEmpty else { return nil }
+        guard !window.isEmpty, let from = screens.max(by: { overlap($0) < overlap($1) }) else {
+            return nil
+        }
 
         switch self {
         case .left, .right:
@@ -22,19 +26,23 @@ enum WindowAction {
                 let x = self == .left ? from.minX : from.maxX - width
                 return CGRect(x: x, y: from.minY, width: width, height: from.height)
             }
-            // Some terminals round to character cells. Infer the step from this window alone.
-            let current = frames.firstIndex {
-                abs($0.minX - window.minX) <= 16 && abs($0.minY - window.minY) <= 16 &&
-                abs($0.width - window.width) <= 16 && abs($0.height - window.height) <= 16
+            let current = frames.firstIndex { frame in
+                abs(frame.minX - window.minX) <= Self.cycleTolerance &&
+                abs(frame.minY - window.minY) <= Self.cycleTolerance &&
+                abs(frame.width - window.width) <= Self.cycleTolerance &&
+                abs(frame.height - window.height) <= Self.cycleTolerance
             }
-            return frames[((current ?? -1) + 1) % frames.count]
+            guard let current else { return frames.first }
+            return frames[(current + 1) % frames.count]
 
         case .center, .almostMaximize:
-            let size = self == .center ? window.size :
-                CGSize(width: (from.width * Self.wideFraction).rounded(), height: from.height)
+            let size = self == .center
+                ? window.size
+                : CGSize(width: (from.width * Self.wideFraction).rounded(), height: from.height)
             let origin = CGPoint(x: from.minX + ((from.width - size.width) / 2).rounded(),
                                  y: from.minY + ((from.height - size.height) / 2).rounded())
             return CGRect(origin: origin, size: size)
+
         case .fill:
             return from
 

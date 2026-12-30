@@ -1,6 +1,8 @@
 import AppKit
-import ServiceManagement
+// The SDK imports the read-only kAXTrustedCheckOptionPrompt key as a mutable C global.
+@preconcurrency import ApplicationServices.HIServices
 import OSLog
+import ServiceManagement
 
 let log = Logger(subsystem: "com.liuyang1520.LocalConfigKit", category: "app")
 
@@ -19,15 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if login.status == .requiresApproval {
             errors.append("Allow LocalConfigKit in System Settings → General → Login Items & Extensions.")
         }
-        log.notice("Login status: \(login.status.rawValue), Accessibility: \(AXIsProcessTrusted())")
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        let trusted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        log.notice("Login status: \(login.status.rawValue), Accessibility: \(trusted)")
         if !errors.isEmpty {
             let alert = NSAlert()
             alert.messageText = "LocalConfigKit setup"
             alert.informativeText = errors.joined(separator: "\n")
             alert.runModal()
         }
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 }
 
