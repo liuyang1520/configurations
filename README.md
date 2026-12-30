@@ -26,6 +26,39 @@ dotfiles-setup --init
 - create/update all configuration symlinks
 - ensure `source ~/.zshrc.local` is present before `source $ZSH/oh-my-zsh.sh` in `~/.zshrc`
 
+## Local coding agents
+
+Start [Splash](https://github.com/incoai/splash) on your Mac with a model loaded.
+Run these commands from the project you want the agent to edit.
+
+```bash
+sandbox pi -p "Explain this project"
+sandbox codex exec "Review the current diff"
+```
+
+`sandbox` uses the first model from Splash on port 8000 and passes all arguments
+through to the CLI. If you start Splash with `--port 8001`, set
+`export SPLASH_PORT=8001` in the agent terminal.
+
+The launcher requires [Apple Container](https://github.com/apple/container) with
+[host access](https://github.com/apple/container/blob/main/docs/host-integration.md)
+configured for `host.container.internal`.
+
+The first run builds `local-llm-sandbox` locally from [sandbox/Containerfile](sandbox/Containerfile).
+It includes Pi, Codex, Node.js 26, Python 3 with pip and venv, Git, and ripgrep.
+The launcher reuses the image until the Containerfile or entrypoint changes.
+
+Each run gets a fresh container with **write access to the current directory**
+at `/workspace`. Edits persist on your Mac. By default, sessions and credentials stay inside the
+disposable container. Codex relies on container isolation instead of its nested
+Linux sandbox. The container has network access.
+
+`sandbox pi` generates `~/.pi/agent/models.json` and `settings.json` inside the
+container from Splash's model list. It leaves your Mac's `~/.pi` alone. To keep
+[Pi project settings](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/configuration.md)
+across runs, use `.pi/settings.json` in the directory where you launch `sandbox`.
+Once you trust the project, those settings override the generated defaults.
+
 ## LocalConfigKit macOS helper
 
 On macOS 13 or later, `dotfiles-setup --init` builds a Swift background app with

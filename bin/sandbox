@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage="Usage: sandbox {pi|codex} [args...]"
+case ${1:-} in
+  pi|codex) ;;
+  -h|--help) echo "$usage"; exit 0 ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
+
+if ! command -v container >/dev/null; then
+  echo "sandbox requires Apple Container. See https://github.com/apple/container" >&2
+  exit 1
+fi
+
+container system start >&2
+context="$(dirname "$0")/../sandbox"
+image="local-llm-sandbox:$(cat "$context"/{Containerfile,entrypoint.sh} | shasum | cut -c1-12)"
+if ! container image inspect "$image" >/dev/null 2>&1; then
+  container build -t "$image" "$context" >&2
+fi
+
+interactive=-i
+if [[ -t 0 && -t 1 ]]; then interactive=-it; fi
+exec container run --rm "$interactive" \
+  --mount "type=bind,source=$(pwd -P),target=/workspace" --workdir /workspace \
+  --env "TERM=${TERM:-xterm-256color}" \
+  --env "SPLASH_PORT=${SPLASH_PORT:-8000}" \
+  "$image" "$@"
