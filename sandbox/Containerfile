@@ -1,8 +1,10 @@
-FROM node:26-bookworm
+FROM node:26-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 python-is-python3 python3-pip python3-venv ripgrep \
+        ca-certificates git curl python3 python-is-python3 python3-pip python3-venv ripgrep fd-find \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/* \
     && git config --system --add safe.directory /workspace \
-    && npm install -g @earendil-works/pi-coding-agent @openai/codex
+    && npm install -g @earendil-works/pi-coding-agent@latest @openai/codex@latest \
+    && npm cache clean --force
 COPY entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["sh", "/entrypoint.sh"]

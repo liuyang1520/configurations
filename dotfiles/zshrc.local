@@ -72,7 +72,7 @@ dotfiles_install_dependencies() {
     local -a _formulas
     local -a _casks
     local _pkg
-    _formulas=(node go neovim ripgrep fzf bat lazygit git-delta gh)
+    _formulas=(node go neovim ripgrep fd fzf bat lazygit git-delta gh dust macmon)
     _casks=(ghostty)
 
     for _pkg in "${_formulas[@]}"; do

@@ -28,7 +28,20 @@ dotfiles-setup --init
 
 ## Local coding agents
 
-Start [Splash](https://github.com/incoai/splash) on your Mac with a model loaded.
+The launcher requires [Apple Container](https://github.com/apple/container).
+Start [Splash](https://github.com/incoai/splash) on your Mac. If you already
+configured `host.container.internal` for localhost forwarding, Splash can
+listen on `127.0.0.1`. Otherwise the sandbox discovers its IPv4 gateway,
+and Splash must listen on that address. For a gateway of `192.168.64.1`, run
+
+```bash
+splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL --host 192.168.64.1 --port 8000
+```
+
+Use your installed model and replace `192.168.64.1` if the sandbox connection
+error reports a different gateway. Other containers on that network can
+also reach Splash.
+
 Run these commands from the project you want the agent to edit.
 
 ```bash
@@ -40,15 +53,33 @@ sandbox codex exec "Review the current diff"
 through to the CLI. If you start Splash with `--port 8001`, set
 `export SPLASH_PORT=8001` in the agent terminal.
 
-The launcher requires [Apple Container](https://github.com/apple/container) with
-[host access](https://github.com/apple/container/blob/main/docs/host-integration.md)
-configured for `host.container.internal`.
-
 The first run builds `local-llm-sandbox` locally from [sandbox/Containerfile](sandbox/Containerfile).
-It includes Pi, Codex, Node.js 26, Python 3 with pip and venv, Git, and ripgrep.
-The launcher reuses the image until the Containerfile or entrypoint changes.
+It includes Pi, Codex, Node.js 26, Python 3 with pip and venv, Git, ripgrep, and fd.
+Normal launches reuse the cached image until the Containerfile or entrypoint
+changes. Run `sandbox update` to rebuild without the build cache and install
+both agents from npm's `latest` tags. After a successful build, update removes
+stopped sandbox containers and unused older sandbox images. Existing sessions
+keep their versions.
+Check the versions for new sessions with `sandbox pi --version` and
+`sandbox codex --version`.
 
-Each run gets a fresh container with **write access to the current directory**
+Run `sandbox shell` for a fresh Bash shell without Splash. To open a second
+shell in a running Pi, Codex, or Bash container, run `sandbox attach` from the
+same project directory in another terminal. Attach requires `jq` on the Mac.
+If several containers share the directory, choose one with
+`sandbox attach <container-id>`. Use `exit` to leave the second shell while
+the original session continues.
+
+Cleanup applies across projects. Both update and cleanup require `jq`.
+
+- `sandbox cleanup` removes stopped sandbox containers and all unused sandbox
+  images, including the current image if idle. The next launch rebuilds it.
+- `sandbox cleanup --all` also force-removes running sandbox sessions. This
+  discards container-only files and interrupts any commands in progress.
+
+Both commands leave mounted project files, shared Node images, and BuildKit alone.
+
+Each new session gets a fresh container with **write access to the current directory**
 at `/workspace`. Edits persist on your Mac. By default, sessions and credentials stay inside the
 disposable container. Codex relies on container isolation instead of its nested
 Linux sandbox. The container has network access.

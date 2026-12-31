@@ -7,19 +7,37 @@ esac
 
 node --input-type=module - "$1" <<'JS'
 import { lookup } from 'node:dns/promises'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 
 const { SPLASH_PORT } = process.env
-const host = 'host.container.internal'
+async function splashHost() {
+  // Keep existing Apple Container localhost forwarding when configured.
+  try {
+    return (await lookup('host.container.internal', 4)).address
+  } catch (err) {
+    if (err.code !== 'ENOTFOUND') throw err
+  }
+
+  // Linux reports the IPv4 gateway in little-endian hex on arm64 and x86.
+  const routes = readFileSync('/proc/net/route', 'utf8').split('\n')
+  for (const line of routes) {
+    const [, destination, gateway, flags] = line.split(/\s+/)
+    if (destination === '00000000' && (parseInt(flags, 16) & 3) === 3) {
+      return Buffer.from(gateway, 'hex').reverse().join('.')
+    }
+  }
+  throw Error('no default IPv4 gateway found')
+}
+
+let host = 'host.container.internal'
 let baseUrl, models
 try {
-  // Splash accepts IP addresses by default, but requires an allowlist for DNS names.
-  const { address } = await lookup(host, 4)
-  baseUrl = `http://${address}:${Number(SPLASH_PORT)}/v1`
+  host = await splashHost()
+  baseUrl = `http://${host}:${Number(SPLASH_PORT)}/v1`
   const response = await fetch(baseUrl + '/models', { signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw Error(`HTTP ${response.status}`)
-  models = (await response.json()).data.map(({ id }) => ({ id }))
+  models = (await response.json()).data
   if (!models[0]?.id) throw Error('no model loaded')
 } catch (err) {
   console.error(`sandbox: Splash on ${host}:${SPLASH_PORT}: ${err.cause?.message ?? err.message}. Check Splash and SPLASH_PORT.`)
@@ -30,7 +48,23 @@ const model = models[0].id
 if (process.argv[2] === 'pi') {
   const dir = homedir() + '/.pi/agent'
   mkdirSync(dir, { recursive: true })
-  const splash = { baseUrl, api: 'openai-completions', apiKey: 'splash', models }
+  const piModels = models.map(({ id, context_length, max_model_len, input_modalities, vision, reasoning }) => {
+    const images = input_modalities?.includes('image') ?? vision
+    const model = {
+      id,
+      contextWindow: context_length ?? max_model_len,
+      input: images ? ['text', 'image'] : ['text'],
+      reasoning: reasoning?.thinks === true,
+    }
+    if (model.reasoning) {
+      model.thinkingLevelMap = {
+        off: reasoning.off === false ? null : 'none',
+        ...Object.fromEntries((reasoning.efforts ?? []).map(level => [level, level])),
+      }
+    }
+    return model
+  })
+  const splash = { baseUrl, api: 'openai-completions', apiKey: 'splash', models: piModels }
   writeFileSync(dir + '/models.json', JSON.stringify({ providers: { splash } }))
   writeFileSync(dir + '/settings.json', JSON.stringify({ defaultProvider: 'splash', defaultModel: model }))
 } else {

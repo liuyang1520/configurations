@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="Usage: sandbox {pi|codex} [args...]"
+usage="Usage: sandbox {pi|codex|shell} [args...]
+       sandbox attach [container-id]
+       sandbox update
+       sandbox cleanup [--all]"
 case ${1:-} in
-  pi|codex) ;;
+  pi|codex|shell) ;;
+  cleanup) [[ $# == 1 || ( $# == 2 && $2 == --all ) ]] || { echo "$usage" >&2; exit 2; } ;;
+  update) [[ $# == 1 ]] || { echo "$usage" >&2; exit 2; } ;;
+  attach) [[ $# -le 2 ]] || { echo "$usage" >&2; exit 2; } ;;
   -h|--help) echo "$usage"; exit 0 ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
@@ -13,17 +19,88 @@ if ! command -v container >/dev/null; then
   exit 1
 fi
 
+case $1 in
+  attach|update|cleanup)
+    command -v jq >/dev/null || { echo "sandbox $1 requires jq" >&2; exit 1; } ;;
+esac
+
 container system start >&2
-context="$(dirname "$0")/../sandbox"
-image="local-llm-sandbox:$(cat "$context"/{Containerfile,entrypoint.sh} | shasum | cut -c1-12)"
-if ! container image inspect "$image" >/dev/null 2>&1; then
-  container build -t "$image" "$context" >&2
+
+# Older sandbox sessions predate the label. Identify those by their workspace mount.
+sandbox_cleanup() {
+  local keep=$1 mode=$2 pattern ids id refs images ref
+  pattern='^docker.io/library/local-llm-sandbox:[0-9a-f]{12}$'
+  ids=$(container ls -a --format json | jq -r --arg pattern "$pattern" --arg mode "$mode" '
+    .[] | select(.configuration.image.reference | test($pattern))
+    | select(.configuration.labels["local.sandbox"] == "true" or
+             any(.configuration.mounts[]?; .destination == "/workspace" and .type.virtiofs != null))
+    | select(.status.state == "stopped" or $mode == "--all")
+    | .id')
+  while IFS= read -r id; do
+    [[ -n $id ]] || continue
+    if [[ $mode == --all ]]; then
+      container delete --force "$id"
+    else
+      container delete "$id"
+    fi
+  done <<< "$ids"
+
+  # Recheck references after deletion so active sessions keep their images.
+  refs=$(container ls -a --format json | jq -c '[.[].configuration.image.reference]')
+  images=$(container image list --format json | jq -r --arg pattern "$pattern" \
+    --arg keep "$keep" --argjson refs "$refs" '
+    .[].configuration.name | select(test($pattern) and . != $keep)
+    | select(. as $name | $refs | index($name) == null)')
+  while IFS= read -r ref; do
+    [[ -n $ref ]] || continue
+    container image delete "$ref"
+  done <<< "$images"
+}
+
+if [[ $1 == cleanup ]]; then
+  sandbox_cleanup "" "${2:-}"
+  exit 0
 fi
 
 interactive=-i
 if [[ -t 0 && -t 1 ]]; then interactive=-it; fi
+if [[ $1 == attach ]]; then
+  ids=$(container ls --format json | jq -r --arg dir "$(pwd -P)" --arg id "${2:-}" '
+    .[].configuration
+    | select(.image.reference | test("(^|/)local-llm-sandbox:"))
+    | select(if $id != "" then .id == $id
+             else any(.mounts[]?; .destination == "/workspace" and .source == $dir) end)
+    | .id')
+  if [[ -z $ids ]]; then
+    echo "No matching running sandbox. Check container ls or run sandbox attach <container-id>." >&2
+    exit 1
+  elif [[ $ids == *$'\n'* ]]; then
+    printf 'Multiple sandboxes here. Run sandbox attach <container-id> with one of these IDs:\n%s\n' "$ids" >&2
+    exit 1
+  fi
+  exec container exec "$interactive" -w /workspace "$ids" /bin/bash
+fi
+
+context="$(dirname "$0")/../sandbox"
+image="local-llm-sandbox:$(cat "$context"/{Containerfile,entrypoint.sh} | shasum | cut -c1-12)"
+if [[ $1 == update ]]; then
+  container build --no-cache -t "$image" "$context"
+  sandbox_cleanup "docker.io/library/$image" ""
+  exit 0
+fi
+if ! container image inspect "$image" >/dev/null 2>&1; then
+  container build -t "$image" "$context" >&2
+fi
+
+if [[ $1 == shell ]]; then
+  shift
+  set -- --entrypoint /bin/bash "$image" "$@"
+else
+  set -- "$image" "$@"
+fi
 exec container run --rm "$interactive" \
+  --label local.sandbox=true \
   --mount "type=bind,source=$(pwd -P),target=/workspace" --workdir /workspace \
   --env "TERM=${TERM:-xterm-256color}" \
   --env "SPLASH_PORT=${SPLASH_PORT:-8000}" \
-  "$image" "$@"
+  "$@"
