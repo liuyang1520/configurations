@@ -6,5 +6,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && git config --system --add safe.directory /workspace \
     && npm install -g @earendil-works/pi-coding-agent@latest @openai/codex@latest \
     && npm cache clean --force
-COPY entrypoint.sh /entrypoint.sh
-ENTRYPOINT ["sh", "/entrypoint.sh"]
+COPY entrypoint.sh relay.mjs /
+ENTRYPOINT ["node", "/relay.mjs", "guest"]

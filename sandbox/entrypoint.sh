@@ -6,35 +6,14 @@ case ${2:-} in
 esac
 
 node --input-type=module - "$1" <<'JS'
-import { lookup } from 'node:dns/promises'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 
 const { SPLASH_PORT } = process.env
-async function splashHost() {
-  // Keep existing Apple Container localhost forwarding when configured.
-  try {
-    return (await lookup('host.container.internal', 4)).address
-  } catch (err) {
-    if (err.code !== 'ENOTFOUND') throw err
-  }
-
-  // Linux reports the IPv4 gateway in little-endian hex on arm64 and x86.
-  const routes = readFileSync('/proc/net/route', 'utf8').split('\n')
-  for (const line of routes) {
-    const [, destination, gateway, flags] = line.split(/\s+/)
-    if (destination === '00000000' && (parseInt(flags, 16) & 3) === 3) {
-      return Buffer.from(gateway, 'hex').reverse().join('.')
-    }
-  }
-  throw Error('no default IPv4 gateway found')
-}
-
-let host = 'host.container.internal'
-let baseUrl, models
+const host = '127.0.0.1'
+const baseUrl = `http://${host}:${SPLASH_PORT}/v1`
+let models
 try {
-  host = await splashHost()
-  baseUrl = `http://${host}:${Number(SPLASH_PORT)}/v1`
   const response = await fetch(baseUrl + '/models', { signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw Error(`HTTP ${response.status}`)
   models = (await response.json()).data

@@ -82,7 +82,7 @@ if [[ $1 == attach ]]; then
 fi
 
 context="$(dirname "$0")/../sandbox"
-image="local-llm-sandbox:$(cat "$context"/{Containerfile,entrypoint.sh} | shasum | cut -c1-12)"
+image="local-llm-sandbox:$(cat "$context"/{Containerfile,entrypoint.sh,relay.mjs} | shasum | cut -c1-12)"
 if [[ $1 == update ]]; then
   container build --no-cache -t "$image" "$context"
   sandbox_cleanup "docker.io/library/$image" ""
@@ -92,15 +92,18 @@ if ! container image inspect "$image" >/dev/null 2>&1; then
   container build -t "$image" "$context" >&2
 fi
 
+export SPLASH_PORT=${SPLASH_PORT:-8000}
+run=(container run)
 if [[ $1 == shell ]]; then
   shift
   set -- --entrypoint /bin/bash "$image" "$@"
 else
+  run=(node "$context/relay.mjs" host)
   set -- "$image" "$@"
 fi
-exec container run --rm "$interactive" \
+exec "${run[@]}" --rm "$interactive" \
   --label local.sandbox=true \
   --mount "type=bind,source=$(pwd -P),target=/workspace" --workdir /workspace \
   --env "TERM=${TERM:-xterm-256color}" \
-  --env "SPLASH_PORT=${SPLASH_PORT:-8000}" \
+  --env "SPLASH_PORT=$SPLASH_PORT" \
   "$@"
