@@ -47,10 +47,27 @@ Run these commands from the project you want the agent to edit.
 ```bash
 sandbox pi -p "Explain this project"
 sandbox codex exec "Review the current diff"
+sandbox --mcp pi -p "Find the latest Node.js LTS release and cite the source"
+sandbox --mcp codex exec "Check the latest Python release on python.org"
 ```
 
-`sandbox` uses the first model from Splash on port 8000 and passes all arguments
-through to the CLI. If you start Splash with `--port 8001`, set
+Put `--mcp` **before** `pi` or `codex` to load [sandbox/mcp.json](sandbox/mcp.json)
+into the agent's global configuration for that container only. Arguments after
+the agent name pass through unchanged. For example, `sandbox codex --search`
+requests Codex's native search, which Splash cannot run.
+
+The preset includes [Exa](https://exa.ai/mcp) for web search and page fetching.
+Exa receives the queries and URLs sent to its tools. Keyless access is rate-limited.
+Pi exposes Exa directly. Codex disables native search when using the preset.
+
+To add another server, add a named entry under `mcpServers`. Changes apply on
+the next `--mcp` launch without rebuilding the image. Both agents support HTTP
+servers (`url`, optional `headers`) and local commands (`command`, optional
+`args`, `env`, `cwd`). Commands run inside the container. Use `enabled: false`
+to disable an entry or `"exposure": "direct"` to expose its tools directly in Pi.
+Keep secrets out of this tracked file.
+
+`sandbox` uses the first model from Splash on port 8000. If you start Splash with `--port 8001`, set
 `export SPLASH_PORT=8001` in the agent terminal.
 
 The first run builds `local-llm-sandbox` locally from [sandbox/Containerfile](sandbox/Containerfile).

@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="Usage: sandbox {pi|codex|shell} [args...]
+usage="Usage: sandbox [--mcp] {pi|codex} [args...]
+       sandbox shell [args...]
        sandbox attach [container-id]
        sandbox update
-       sandbox cleanup [--all]"
+       sandbox cleanup [--all]
+
+  --mcp  Load the servers in sandbox/mcp.json for this session."
+mcp=0
+if [[ ${1:-} == --mcp ]]; then
+  shift
+  [[ ${1:-} == pi || ${1:-} == codex ]] || { echo "$usage" >&2; exit 2; }
+  mcp=1
+fi
 case ${1:-} in
   pi|codex|shell) ;;
   cleanup) [[ $# == 1 || ( $# == 2 && $2 == --all ) ]] || { echo "$usage" >&2; exit 2; } ;;
@@ -100,6 +109,10 @@ if [[ $1 == shell ]]; then
 else
   run=(node "$context/relay.mjs" host)
   set -- "$image" "$@"
+  if [[ $mcp == 1 ]]; then
+    preset=$(<"$context/mcp.json")
+    set -- --env "SANDBOX_MCP=$preset" "$@"
+  fi
 fi
 exec "${run[@]}" --rm "$interactive" \
   --label local.sandbox=true \
